@@ -33,6 +33,19 @@ your browser and your data stays on your device.
   frequency (full-body, upper/lower, PPL, and rotations), or switch to a
   muscle-group split for one body part per day — or **Custom**, which gives you
   empty training days to build yourself, block by block.
+- **V-taper split.** Built for a wide-shoulders, narrow-waist look with big arms,
+  while the legs train for joint health instead of size.
+  - **Upper days** (Pull · Width, Push · Upper Chest, Upper · V-Taper) open with
+    a vertical pull and an incline press. Side and rear delts run 12–20 reps.
+    Every upper day has direct biceps and triceps work, using loaded moves
+    whenever your equipment allows.
+  - **Dedicated arms day.** From four days a week there's an Arms & Delts day.
+  - **Leg Health days** use moderate loads (3 × 8–12 / 12–15): single-leg work,
+    a hinge, hamstring curls or Nordics, tibialis raises, Copenhagen planks,
+    carries, calves and knee isometrics. Six-day weeks get two of them.
+  - **Abs finisher** skips loaded twists and side bends.
+  - **Swapping a lift** lists the moves that fit its slot first, and keeps the
+    slot's rep scheme.
 - **Equipment aware.** Full gym, dumbbells + bands, or bodyweight only — every
   exercise in your plan is one you can actually do. The library holds ~145
   movements across ten muscle groups, so a five-week block rarely repeats itself.

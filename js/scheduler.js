@@ -82,9 +82,23 @@ function getPool(group,equip){
   if(!pool.length) pool = EX[group].filter(x=>x.eq.includes('bodyweight'));
   return pool;
 }
+/* Which muscle group a move belongs to (V-taper slots can draw across groups). */
+function groupOfName(name){ for(const g in EX){ if(EX[g].some(x=>x.n===name)) return g; } return null; }
+/* A V-taper slot's moves that your equipment can do — or, failing that, the
+   slot's whole muscle group (unless the slot says to skip). */
+function vgPool(vg, equip){
+  const V=VGROUPS[vg];
+  let out=[];
+  if(V.all) out=getPool(V.g, equip);
+  else V.n.forEach(n=>{ const g=groupOfName(n); const x=g && EX[g].filter(e=>e.n===n)[0]; if(x && x.eq.includes(equip)) out.push(x); });
+  if(!out.length && !V.skip) out=getPool(V.g, equip);
+  if(V.load){ const loaded=out.filter(x=>x.w); if(loaded.length) out=loaded; }
+  return out;
+}
 function buildQueues(equip){
   const q={},idx={};
   for(const g in EX){ q[g]=shuffle(getPool(g,equip)); idx[g]=0; }
+  for(const v in VGROUPS){ q[v]=shuffle(vgPool(v,equip)); idx[v]=0; }
   return { take(group){ const pool=q[group]; if(!pool||!pool.length) return null;
     if(idx[group]>=pool.length){ q[group]=shuffle(pool); idx[group]=0; } return pool[idx[group]++]; }};
 }
@@ -107,6 +121,23 @@ function liftBase(ex,group,goal){
   return {sets:sp.s,reps:sp.r,rest:sp.rest,tag:ex.c?'compound':'accessory'};
 }
 function mkLift(ex,group,goal,finisher){ return {name:ex.n,group,compound:ex.c,w:ex.w,base:liftBase(ex,group,goal),finisher:!!finisher}; }
+/* The prescription a move gets in a V-taper slot or on a day with its own
+   scheme. A move's own rx and timed holds keep theirs. */
+function slotBase(ex, base, vg, dayType){
+  if(ex.rx || isHold(ex.n) && !(vg && VGROUPS[vg] && VGROUPS[vg].rx)) return base;
+  const V=vg && VGROUPS[vg];
+  if(V && V.rx) return {sets:V.rx.s, reps:V.rx.r, rest:V.rx.rest, tag:base.tag};
+  const D=DAY_SCHEME[dayType];
+  if(D){ const sp=D[ex.c?'comp':'iso']; return {sets:sp.s, reps:sp.r, rest:sp.rest, tag:base.tag}; }
+  return base;
+}
+function mkSlotLift(ex, slot, goal, dayType){
+  const vg = VGROUPS[slot] ? slot : null;
+  const l=mkLift(ex, vg ? (groupOfName(ex.n)||VGROUPS[vg].g) : slot, goal);
+  if(vg) l.vg=vg;
+  l.base=slotBase(ex, l.base, vg, dayType);
+  return l;
+}
 function pickLifts(dayType,count,queues,goal){
   const template=TEMPLATES[dayType]||['chest','back','quads','shoulders'];
   const lifts=[],used=new Set();
@@ -116,12 +147,12 @@ function pickLifts(dayType,count,queues,goal){
     let ex=null,tries=0;
     do{ ex=queues.take(group); tries++; }while(ex && used.has(ex.n) && tries<10);
     if(!ex || used.has(ex.n)){ misses++; continue; }
-    used.add(ex.n); misses=0; lifts.push(mkLift(ex,group,goal));
+    used.add(ex.n); misses=0; lifts.push(mkSlotLift(ex,group,goal,dayType));
   }
   return {lifts,used};
 }
-function absFinisher(usedNames, equip, goal){
-  const pool=getPool('core',equip).filter(x=>!usedNames.has(x.n));
+function absFinisher(usedNames, equip, goal, skip){
+  const pool=getPool('core',equip).filter(x=>!usedNames.has(x.n) && !(skip||[]).includes(x.n));
   return shuffle(pool).slice(0,2).map(ex=>{ const l=mkLift(ex,'core',goal,true); l.base={sets:'3',reps:isHold(ex.n)?HOLD_RX:'12–15',rest:'30 s',tag:'abs'}; return l; });
 }
 function dayIntensity(lifts, goal){
@@ -135,13 +166,13 @@ function intensityLabel(v){ return v<0.5?'Light':v<0.72?'Moderate':'Hard'; }
 /* Build one week of training days for a fixed structure. The queues are shared
    across weeks and keep advancing, so each week draws different exercises for
    the same day focus — cycling through the library rather than repeating. */
-function buildWeekdays(layout, slots, count, queues, goal, equip, abs){
+function buildWeekdays(layout, slots, count, queues, goal, equip, abs, absSkip){
   const weekdays=WEEKDAYS.map(l=>({label:l,rest:true}));
   layout.forEach((type,k)=>{
     // a custom day starts empty — you build it from blocks
     const custom = type==='Custom';
     const {lifts,used} = custom ? {lifts:[], used:new Set()} : pickLifts(type,count,queues,goal);
-    if(abs && type!=='Conditioning'){ absFinisher(used,equip,goal).forEach(l=>lifts.push(l)); }
+    if(abs && type!=='Conditioning'){ absFinisher(used,equip,goal,absSkip).forEach(l=>lifts.push(l)); }
     const slot=slots[k];
     weekdays[slot]={label:WEEKDAYS[slot],rest:false,type,lifts,inten:dayIntensity(lifts,goal)};
     if(custom) weekdays[slot].custom=true;
@@ -238,7 +269,9 @@ function applyCardio(weekdays, aim, equip, week){
 function generate(){
   const {goal,days,exp,equip,length,split,abs}=state;
   const aim = cardioOn() ? 'all' : 'none';
+  const vtaper = split==='vtaper';
   const layout = split==='custom' ? Array(days).fill('Custom')
+               : vtaper ? vtaperSplit(days)
                : split==='muscle' ? muscleSplit(days) : chooseSplit(days,goal,exp);
   const queues=buildQueues(equip);           // shared across weeks -> week-to-week variation
   const count=targetCount(length,exp);
@@ -246,15 +279,15 @@ function generate(){
   const weeks={};
   let cardioSummary=[];
   for(let w=1; w<=PROG_WEEKS; w++){
-    weeks[w]=buildWeekdays(layout, slots, count, queues, goal, equip, abs);
+    weeks[w]=buildWeekdays(layout, slots, count, queues, goal, equip, abs, vtaper?VT_ABS_SKIP:null);
     const placed=applyCardio(weeks[w], aim, equip, w);
     if(w===1) cardioSummary=placed;
   }
   const uniq=[...new Set(layout)];
-  const splitName = split==='custom' ? 'Custom split' : split==='muscle' ? 'Body-part split'
+  const splitName = split==='custom' ? 'Custom split' : vtaper ? 'V-taper · leg health' : split==='muscle' ? 'Body-part split'
       : (uniq.length<=2 ? uniq.join(' / ') : (days===6?'Push · Pull · Legs ×2':uniq.slice(0,3).join(' · ')));
   const A=CARDIO_AIMS[aim];
   const cardio = cardioSummary.length ? {aim, label:A.label, sub:A.sub, note:A.note, sessions:cardioSummary} : null;
   return {meta:GOAL_META[goal], weeks, weekdays:weeks[1], days, length, splitName, goal, equip, abs, cardio,
-          custom: split==='custom'};
+          custom: split==='custom', vtaper};
 }

@@ -76,6 +76,8 @@ header{padding:52px 0 30px}
 .prog-eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#8a8577}
 .prog-title{font-family:'Anton',sans-serif;font-weight:400;font-size:clamp(30px,8vw,46px);line-height:.92;text-transform:uppercase;margin:6px 0 4px;letter-spacing:.005em}
 .prog-sub{font-size:15px;color:#54524a;font-weight:500;max-width:44ch}
+.vt-note{margin:10px 0 0;font-size:13px;line-height:1.45;color:#3d3b35;max-width:60ch;border-left:3px solid currentColor;padding-left:10px}
+.vt-note b{font-weight:700}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:rgba(0,0,0,.1);border-radius:12px;overflow:hidden;margin-top:20px}
 .stat{background:var(--bone);padding:13px 14px}
 .stat .k{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8a8577}
@@ -343,7 +345,7 @@ footer .ver{opacity:.6}
 
 @media (max-width:430px){
   .stats{grid-template-columns:1fr 1fr}
-  .stat:last-child{grid-column:1/-1}
+  .stat:last-child:nth-child(odd){grid-column:1/-1}
   .lift{gap:7px;padding-left:14px;padding-right:10px}
   .logbtn{padding:0 7px}
   .howto{gap:12px;padding:14px}
