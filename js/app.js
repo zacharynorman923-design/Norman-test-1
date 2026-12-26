@@ -1,6 +1,6 @@
 /* The deployed version, shown in the footer so you can tell which build is
    running. Keep in step with VERSION in sw.js. */
-const APP_VERSION = 'split-v34';
+const APP_VERSION = 'split-v35';
 /* ============================ STATE ============================ */
 const state = { goal:'muscle', split:'auto', days:4, exp:'intermediate', equip:'gym', length:45,
                 abs:false, cardio:'all', unit:'kg', bw:'',
@@ -447,6 +447,7 @@ function renderProgram(animate){
       <div class="prog-eyebrow">${p.days}-day week · ${p.splitName}${p.abs?' · +abs':''}</div>
       <h2 class="prog-title">${p.meta.title}</h2>
       <p class="prog-sub">${p.meta.sub}</p>
+      ${p.vtaper?`<p class="vt-note"><b>V-taper focus.</b> Lats, side delts, upper chest and arms get the most sets — side and rear delts run high reps, and every upper day has direct biceps and triceps work${p.days>=4?', plus a dedicated arms day':''}. Leg Health days train for durable knees, hips and ankles: single-leg work, hamstrings, tibialis, carries, moderate loads. Waist: no loaded twists or side bends — the abs work is bracing.</p>`:''}
       <div class="stats">
         <div class="stat"><div class="k">Sessions</div><div class="v">${p.days}<small>/wk</small></div></div>
         <div class="stat"><div class="k">Working sets</div><div class="v">${totalSets}<small>/wk</small></div></div>
@@ -628,9 +629,13 @@ function swapChoices(day, l){
     const slot = t && t.slots && l.lever!=null ? t.slots[l.lever] : null;
     if(t) return [{label:l.addon, items:targetPool(slot ? slot.names : t.names, eq).map(f=>f.ex)}];
   }
-  const pool=getPool(l.group, eq);
-  if(l.finisher) return [{label:'Core', items:pool}];
-  return [{label:'Compound', items:pool.filter(x=>x.c)},
+  let pool=getPool(l.group, eq);
+  if(l.finisher) return [{label:'Core', items:pool.filter(x=>!(PROGRAM.vtaper && VT_ABS_SKIP.includes(x.n)) || x.n===l.name)}];
+  /* A V-taper slot lists the moves that do its job first. */
+  const best = l.vg && VGROUPS[l.vg] ? vgPool(l.vg, eq) : [];
+  if(best.length){ const b=new Set(best.map(x=>x.n)); pool=pool.filter(x=>!b.has(x.n)); }
+  return [{label:best.length?VG_LABEL[l.vg]||'Best for this slot':'', items:best},
+          {label:'Compound', items:pool.filter(x=>x.c)},
           {label:'Accessory', items:pool.filter(x=>!x.c)}].filter(g=>g.items.length);
 }
 function swapOptionsHTML(day, l){
@@ -653,6 +658,8 @@ function replaceLift(di, li, name){
   } else {
     const found=findExercise(name); if(!found) return;
     nl=mkLift(found.ex, found.group, PROGRAM.goal, cur.finisher);
+    if(cur.vg && !cur.addon && !cur.finisher){ nl.vg=cur.vg; nl.base=slotBase(found.ex, nl.base, cur.vg, day.type); }
+    else if(!cur.addon && !cur.finisher) nl.base=slotBase(found.ex, nl.base, null, day.type);
     if(cur.finisher) nl.base={sets:'3',reps:isHold(name)?HOLD_RX:'12–15',rest:'30 s',tag:'abs'};
     if(cur.addon){
       const iso=(SCHEME[PROGRAM.goal]||SCHEME.general).iso;

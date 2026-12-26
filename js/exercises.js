@@ -217,7 +217,57 @@ const TEMPLATES = {
   'Back & Biceps':['back','back','biceps','back','biceps','back'],
   'Shoulders & Arms':['shoulders','shoulders','biceps','triceps','shoulders','triceps'],
   'Chest & Arms':['chest','chest','triceps','biceps','triceps','biceps'],
+  /* V-taper: wide lats, capped side delts, upper chest and big arms up top;
+     legs trained for joint health rather than size. Entries that aren't a
+     muscle group name a slot in VGROUPS — a narrower pool. */
+  'Pull · Width':['vpull','midback','bi','reardelts','bi','lats','midback'],
+  'Push · Upper Chest':['incpress','sidedelts','tri','upperchest','tri','press','sidedelts'],
+  'Arms & Delts':['bi','tri','sidedelts','bi','tri','reardelts','bi','tri'],
+  'Upper · V-Taper':['vpull','incpress','sidedelts','bi','tri','midback','reardelts','sidedelts'],
+  'Leg Health':['singleleg','hinge','hamcurl','tib','hip','carry','calf','knee'],
 };
+/* Slots for the V-taper days: a role and the moves that fill it best, in any
+   muscle group. `rx` overrides the scheme (delts take high reps). `skip`
+   drops the slot when your equipment can't do any of them, instead of
+   falling back to the whole group. `load` keeps to loaded moves whenever your
+   equipment has any — big arms need weight, not bench dips. */
+const VGROUPS = {
+  vpull:     {g:'back', n:['Pull-Up','Lat Pulldown','Chin-Up']},
+  lats:      {g:'back', n:['Pull-Up','Lat Pulldown','Straight-Arm Pulldown','Chin-Up']},
+  midback:   {g:'back', n:['Chest-Supported Row','Seated Cable Row','One-Arm Dumbbell Row','T-Bar Row','Inverted Row']},
+  reardelts: {g:'shoulders', load:1, n:['Rear Delt Fly','Face Pull','Prone Y-Raise'], rx:{s:'3',r:'15–20',rest:'45 s'}},
+  sidedelts: {g:'shoulders', load:1, n:['Lateral Raise','Cable Lateral Raise','Upright Row'], rx:{s:'4',r:'12–20',rest:'45 s'}},
+  bi:        {g:'biceps', load:1, all:1},
+  tri:       {g:'triceps', load:1, all:1},
+  press:     {g:'shoulders', load:1, n:['Dumbbell Shoulder Press','Machine Shoulder Press','Arnold Press','Pike Push-Up']},
+  incpress:  {g:'chest', load:1, n:['Incline Dumbbell Press','Incline Barbell Bench Press','Decline Push-Up']},
+  upperchest:{g:'chest', load:1, n:['Incline Dumbbell Press','Incline Barbell Bench Press','Incline Dumbbell Fly','Cable Crossover','Decline Push-Up']},
+  singleleg: {g:'quads', n:['Bulgarian Split Squat','Step-Up','Reverse Lunge','Walking Lunge']},
+  hinge:     {g:'posterior', n:['Romanian Deadlift','Single-Leg RDL','Hip Thrust','Single-Leg Hip Thrust','Cable Pull-Through','Hyperextension']},
+  hamcurl:   {g:'posterior', n:['Nordic Curl','Lying Leg Curl','Seated Leg Curl']},
+  tib:       {g:'calves', n:['Tibialis Raise']},
+  hip:       {g:'mobility', n:['Copenhagen Plank']},
+  carry:     {g:'core', n:['Farmer Carry','Farmer Walk on Toes'], skip:1, rx:{s:'3',r:'30–45 s',rest:'60 s'}},
+  calf:      {g:'calves', n:['Single-Leg Calf Raise','Standing Calf Raise','Seated Calf Raise'], rx:{s:'3',r:'12–15 (2 s pause)',rest:'45 s'}},
+  knee:      {g:'quads', n:['Wall Sit','Leg Extension']},
+};
+/* Leg Health days run moderate loads and reps — strong, durable joints, not
+   a maximal squat. */
+const DAY_SCHEME = {
+  'Leg Health':{comp:{s:'3',r:'8–12',rest:'90 s'}, iso:{s:'3',r:'12–15',rest:'60 s'}},
+};
+/* Lifting-day layouts per week length. Upper days do the "dorito" work and
+   carry two arm slots each; from four days there's a dedicated arms day,
+   and six days get a second leg-health day. */
+function vtaperSplit(days){
+  return {2:['Upper · V-Taper','Leg Health'],
+          3:['Upper · V-Taper','Leg Health','Upper · V-Taper'],
+          4:['Pull · Width','Push · Upper Chest','Leg Health','Arms & Delts'],
+          5:['Pull · Width','Push · Upper Chest','Leg Health','Arms & Delts','Upper · V-Taper'],
+          6:['Pull · Width','Push · Upper Chest','Leg Health','Arms & Delts','Upper · V-Taper','Leg Health']}[days];
+}
+/* Waist-friendly abs: no loaded twisting or side-bending on V-taper weeks. */
+const VT_ABS_SKIP = ['Russian Twist','Weighted Sit-Up'];
 const WEEKDAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const DAY_SLOTS = {2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,4,5],6:[0,1,2,3,4,5]};
 
@@ -542,3 +592,8 @@ for(const cat in MUSCLE_TARGETS) MUSCLE_TARGETS[cat].forEach(t=>{
   const parts=t.routine.map(l=>MUSCLE_TARGETS[cat].filter(x=>x.label===l)[0]).filter(Boolean);
   t.names=[...new Set(parts.flatMap(x=>x.names))];
 });
+/* Swap-menu heading for each V-taper slot's best moves. */
+const VG_LABEL = {incpress:'Incline press · upper chest', vpull:'Vertical pull · lat width', bi:'Biceps', tri:'Triceps', lats:'Lat width', midback:'Mid-back thickness', reardelts:'Rear delts', sidedelts:'Side delts',
+  press:'Overhead press', upperchest:'Upper chest', singleleg:'Single-leg', hinge:'Hinge · glutes & hamstrings',
+  hamcurl:'Hamstring curl · knee health', tib:'Tibialis · knee & shin health', hip:'Adductors · hip health',
+  carry:'Loaded carry', calf:'Calves · Achilles health', knee:'Knee · tendon health'};
